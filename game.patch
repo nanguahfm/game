@@ -1,5 +1,5 @@
 diff --git a/server/world_router.go b/server/world_router.go
-index e89d3f2c..131ea85a 100644
+index e89d3f2c..1e7c8505 100644
 --- a/server/world_router.go
 +++ b/server/world_router.go
 @@ -5,7 +5,9 @@ import (
@@ -57,7 +57,7 @@ index e89d3f2c..131ea85a 100644
 +	if !ok{
 +		return WorldCompClone(comp)
 +	}
-+	
++	SysLogger.Info("XRSceneCompBack", zap.Any("cls", cls), zap.Any("name", name))
 +	comp.c.Close()
 +	comp.db.Close()
 +	comp.man.Close()
