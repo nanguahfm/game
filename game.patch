@@ -1,5 +1,5 @@
 diff --git a/server/world_router.go b/server/world_router.go
-index e89d3f2c..1e7c8505 100644
+index e89d3f2c..6a70807d 100644
 --- a/server/world_router.go
 +++ b/server/world_router.go
 @@ -5,7 +5,9 @@ import (
@@ -12,7 +12,7 @@ index e89d3f2c..1e7c8505 100644
  )
  var(
  
-@@ -46,4 +48,286 @@ func NewWorld4Component(name string, dburl, rurl string) *WorldComp {
+@@ -46,4 +48,290 @@ func NewWorld4Component(name string, dburl, rurl string) *WorldComp {
  
  func RegisterWorldRouter(mode SceneWorldMode, cb FuncWorldRoute){
      world_router_map[mode] = cb
@@ -36,6 +36,7 @@ index e89d3f2c..1e7c8505 100644
 +
 +type XRSceneComp struct{
 +	kv sync.Map
++	mu sync.Mutex
 +}
 +func (c *XRSceneComp)Get(cls string, name string)*WorldComp{
 +	SysLogger.Info("XRSceneComp", zap.Any("cls", cls), zap.Any("name", name))
@@ -48,10 +49,13 @@ index e89d3f2c..1e7c8505 100644
 +	if cfg == nil{
 +		return nil
 +	}
++	c.mu.Lock()
++	defer c.mu.Unlock()
 +	comp := NewWorld4Component(cfg.Name, cfg.Db, cfg.Cache)
 +	if comp == nil{
 +		return nil
 +	}
++
 +	SysLogger.Info("XRSceneCompOnce", zap.Any("cls", cls), zap.Any("name", name))
 +	v1, ok := c.kv.LoadOrStore(cls, comp)
 +	if !ok{
@@ -294,7 +298,7 @@ index e89d3f2c..1e7c8505 100644
 +    }
 +}
 +func init(){
-+	WORLD_STATE_CODE = "109"
++	WORLD_STATE_CODE = "120"
 +    RegisterWorldRouter(0, SceneWorldRouter)
 +    RegisterDoWorldTask(int(SceneMode_Guild), GSceneDoWorldTask)
 +	RegisterDoWorldTask(int(SceneMode_NewBie), NewBieSceneDoWorldTask)
