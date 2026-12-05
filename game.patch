@@ -1,18 +1,21 @@
 diff --git a/server/world_router.go b/server/world_router.go
-index e89d3f2c..6a70807d 100644
+index e89d3f2c..af64384a 100644
 --- a/server/world_router.go
 +++ b/server/world_router.go
-@@ -5,7 +5,9 @@ import (
+@@ -3,8 +3,12 @@ package server
+ import (
+ 	"server/server/storagetask"
  	"server/server/timing"
++	"time"
++
++	"sync"
  
  	credis "github.com/go-redis/redis/v8"
 +	"go.uber.org/zap"
  	"golang.org/x/net/context"
-+	"sync"
  )
  var(
- 
-@@ -46,4 +48,290 @@ func NewWorld4Component(name string, dburl, rurl string) *WorldComp {
+@@ -46,4 +50,311 @@ func NewWorld4Component(name string, dburl, rurl string) *WorldComp {
  
  func RegisterWorldRouter(mode SceneWorldMode, cb FuncWorldRoute){
      world_router_map[mode] = cb
@@ -207,6 +210,7 @@ index e89d3f2c..6a70807d 100644
 +    	_run:  false,
 +    	taskCh: make([]chan worldTask, count),
 +    	state:  make([]bool, count),
++		busy:  make([]uint64, count),
 +    }
 +    for i := range inst.taskCh {
 +        inst.taskCh[i] = make(chan worldTask, queue)
@@ -223,6 +227,7 @@ index e89d3f2c..6a70807d 100644
 +    _run bool
 +	taskCh     []chan worldTask
 +	state     []bool
++	busy      []uint64
 +}
 +
 +func (s *CDoScenWorldTask)Start(){
@@ -237,6 +242,10 @@ index e89d3f2c..6a70807d 100644
 +	}
 +	pos := task.Pos
 +    idx := pos.X % sz
++	if !s._run{
++		ServerWorld.SaveTask(task.W.Name(), task.Msg)
++		return
++	}
 +    if !s.state[idx]{
 +        return
 +    }
@@ -265,6 +274,15 @@ index e89d3f2c..6a70807d 100644
 +                    break drain
 +                }
 +            }
++			for j := 1; j < 200; j += 1{
++				if s.busy[i] == 0{
++					break
++				}
++				if j % 5 == 1{
++					SysLogger.Warn("CDoGScenWorldTask_Busy", zap.Any("name", s.Name), zap.Any("loop", j),  zap.Any("idx", s.busy[i]))
++				}
++				time.Sleep(time.Millisecond * 50)
++			}
 +            close(s.taskCh[i])
 +        }
 +    }
@@ -282,6 +300,11 @@ index e89d3f2c..6a70807d 100644
 +        go func(idx int) {
 +			defer HandleCrash(SysLogger, "CDoScenWorldTask:"+ s.Name)
 +            for task := range s.taskCh[idx] {
++				if !s.state[idx]{
++					SysLogger.Warn("CDoGScenWorldTask_Break", zap.Any("name", s.Name), zap.Any("idx", idx))
++					break
++				}
++				s.busy[idx] = task.Msg.Id
 +				func(){
 +					defer HandleCrash(SysLogger, "CDoScenWorldTaskDoIdx")
 +					pos := task.Pos
@@ -291,6 +314,7 @@ index e89d3f2c..6a70807d 100644
 +					tt.DCall(pos.X, pos.Y)
 +					task.Call()
 +				}()
++				s.busy[idx] = 0
 +            }
 +
 +            SysLogger.Warn("CDoGScenWorldTask_Stop", zap.Any("name", s.Name))
@@ -298,7 +322,7 @@ index e89d3f2c..6a70807d 100644
 +    }
 +}
 +func init(){
-+	WORLD_STATE_CODE = "120"
++	WORLD_STATE_CODE = "128"
 +    RegisterWorldRouter(0, SceneWorldRouter)
 +    RegisterDoWorldTask(int(SceneMode_Guild), GSceneDoWorldTask)
 +	RegisterDoWorldTask(int(SceneMode_NewBie), NewBieSceneDoWorldTask)
