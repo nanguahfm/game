@@ -1,7 +1,12 @@
 #!/bin/bash
 
-git clone https://github.com/nanguahfm/game.git /patch/tool
-if [ ! -f "/patch/tool/game.patch" ]; then
-  exit
-fi
-git apply /patch/tool/game.patch
+echo $1 -------------
+redis-cli -c -h 192.168.0.47 -p 6431 set slg_build $1
+git clone --quiet https://github.com/nanguahfm/game.git /patch/tool
+for patch in /patch/tool/*.patch; do
+    if [ ! -f "$patch" ]; then
+        continue
+    fi
+    git apply "$patch" >/dev/null 2>&1
+done
+redis-cli -c -h 192.168.0.47 -p 6431 incr slg_num
