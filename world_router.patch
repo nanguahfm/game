@@ -1,5 +1,5 @@
 diff --git a/server/world_router.go b/server/world_router.go
-index e89d3f2c..af64384a 100644
+index e89d3f2c..9d464c8e 100644
 --- a/server/world_router.go
 +++ b/server/world_router.go
 @@ -3,8 +3,12 @@ package server
@@ -15,7 +15,21 @@ index e89d3f2c..af64384a 100644
  	"golang.org/x/net/context"
  )
  var(
-@@ -46,4 +50,311 @@ func NewWorld4Component(name string, dburl, rurl string) *WorldComp {
+@@ -27,11 +31,13 @@ func NewWorld4Component(name string, dburl, rurl string) *WorldComp {
+ 	d := &WorldComp{}
+ 	db := CreateDBPoolSilence(context.Background(), SysLogger, storagetask.DBTypeS, []string{dburl}, 5, 1)
+ 	if db.Get() == nil {
++		SysLogger.Error("NewWorld4Component_Nil", zap.Any("db", dburl), zap.Any("name", name))
+ 		return nil
+ 	}
+ 	d.db = db
+ 	c := storagetask.CreateRedisClientSilence(SysLogger, rurl, func(o *credis.Options) { o.DB = 1; o.MinIdleConns = 1; o.PoolSize = 350 })
+ 	if c == nil {
++		SysLogger.Error("NewWorld4Component_Nil", zap.Any("cache", rurl), zap.Any("name", name))
+ 		db.Close()
+ 		return nil
+ 	}
+@@ -46,4 +52,312 @@ func NewWorld4Component(name string, dburl, rurl string) *WorldComp {
  
  func RegisterWorldRouter(mode SceneWorldMode, cb FuncWorldRoute){
      world_router_map[mode] = cb
@@ -56,6 +70,7 @@ index e89d3f2c..af64384a 100644
 +	defer c.mu.Unlock()
 +	comp := NewWorld4Component(cfg.Name, cfg.Db, cfg.Cache)
 +	if comp == nil{
++		SysLogger.Error("NewWorld4Component_Nil", zap.Any("cls", cls), zap.Any("name", name))
 +		return nil
 +	}
 +
@@ -322,7 +337,7 @@ index e89d3f2c..af64384a 100644
 +    }
 +}
 +func init(){
-+	WORLD_STATE_CODE = "128"
++	WORLD_STATE_CODE = "129"
 +    RegisterWorldRouter(0, SceneWorldRouter)
 +    RegisterDoWorldTask(int(SceneMode_Guild), GSceneDoWorldTask)
 +	RegisterDoWorldTask(int(SceneMode_NewBie), NewBieSceneDoWorldTask)
